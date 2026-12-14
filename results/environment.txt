@@ -1,0 +1,12 @@
+date: 2026-12-14T15:46:11.971584100
+java: 24.0.1 (Java HotSpot(TM) 64-Bit Server VM)
+os: Windows 11 10.0 amd64
+cpu: Intel64 Family 6 Model 142 Stepping 10, GenuineIntel
+logical processors: 8
+max heap: 4096 MB
+seed: 42
+warm-up runs: 5
+timed runs: 10
+mode: full
+cpu name: Intel Core i5-8350U @ 1.70GHz
+ram: 16 GB
