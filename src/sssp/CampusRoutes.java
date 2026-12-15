@@ -51,6 +51,24 @@ public final class CampusRoutes {
         return best;
     }
 
+        private static java.util.Map<Integer, String> labels;
+
+    /** Place names from data/campus/labels.csv (made by LabelMaker); empty if there is no such file. */
+    private static java.util.Map<Integer, String> labels() {
+        if (labels == null) {
+            labels = new java.util.HashMap<>();
+            try {
+                for (String line : Files.readAllLines(Path.of("data/campus/labels.csv")).stream().skip(1).toList()) {
+                    int comma = line.indexOf(',');
+                    if (comma > 0) labels.merge(Integer.parseInt(line.substring(0, comma).trim()), line.substring(comma + 1).trim(), (a, b) -> a + " / " + b);
+                }
+            } catch (java.io.IOException | NumberFormatException e) {
+                // no labels yet, routes just print junction numbers
+            }
+        }
+        return labels;
+    }
+
     private static void describe(String title, List<Road> roads, Graph g, Result r, int from, int to, double regen) {
         if (r.negativeCycle != null) throw new IllegalStateException("unexpected negative cycle");
         if (r.dist[to] == Double.POSITIVE_INFINITY) {
@@ -75,9 +93,36 @@ public final class CampusRoutes {
         System.out.printf(Locale.ROOT, "%-14s %.0f m, %.1f min, %.2f Wh, %d junctions%n",
                 title, metres, seconds / 60, energy, path.size());
         System.out.println("  via " + path);
+                List<String> named = path.stream().filter(v -> labels().containsKey(v)).map(v -> labels().get(v)).toList();
+        if (!named.isEmpty()) System.out.println("  passing " + String.join(" -> ", named));
+    }
+
+    /** Lets you type place names from data/campus/places.csv instead of coordinates. */
+    private static String[] resolvePlaces(String[] args) throws Exception {
+        if (args.length < 2 || args[0].isBlank() || !Character.isLetter(args[0].trim().charAt(0))) return args;
+        List<String> out = new ArrayList<>(List.of(place(args[0]), place(args[1])));
+        out.addAll(java.util.Arrays.asList(args).subList(2, args.length));
+        return out.toArray(new String[0]);
+    }
+
+    private static String place(String wanted) throws Exception {
+        String partial = null;
+        for (String line : Files.readAllLines(Path.of("data/campus/places.csv")).stream().skip(1).toList()) {
+            int b = line.lastIndexOf(','), a = line.lastIndexOf(',', b - 1);
+            String name = line.substring(0, a).trim();
+            String where = line.substring(a + 1, b).trim() + ", " + line.substring(b + 1).trim();
+            if (name.equalsIgnoreCase(wanted.trim())) return where;
+            if (partial == null && name.toLowerCase().contains(wanted.trim().toLowerCase())) partial = where;
+        }
+        if (partial == null) {
+            System.err.println("no place called \"" + wanted + "\" in data/campus/places.csv");
+            System.exit(2);
+        }
+        return partial;
     }
 
     public static void main(String[] args) throws Exception {
+        args = resolvePlaces(args);
         String[] n = String.join(" ", args).trim().split("[,\\s]+");
         if (n.length < 4) {
             System.err.println("usage: CampusRoutes lat1,lon1 lat2,lon2 [heights file] [regen 0..1]");
